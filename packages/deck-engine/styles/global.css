@@ -123,8 +123,11 @@
 
   /* ── 4. Presentation Layout ──────────────────────────────────────────── */
   --slide-bg:            var(--background);
-  --content-max-width:   1280px;
-  --content-gutter:      72px;
+  /* Design canvas tracks the 1920px export stage so content fills the slide.
+     A narrower value (e.g. the old 1280px) leaves a centered column with wide
+     empty margins on export — content looks small. Override per-theme. */
+  --content-max-width:   1680px;
+  --content-gutter:      96px;
 
   /* ── 5. Typography Scale ─────────────────────────────────────────────── */
   --font-family:           'Inter', -apple-system, BlinkMacSystemFont, sans-serif;

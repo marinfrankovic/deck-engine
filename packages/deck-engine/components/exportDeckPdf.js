@@ -36,9 +36,10 @@ export async function exportDeckPdf({
   ])
 
   const { layout, quality, fit } = resolveExportOptions(exportOptions)
-  const bg = getSlideBackground()
   const orientation = getPdfOrientation(layout)
   const pageFormat = getLayoutPageFormat(layout)
+
+  const overflowSlides = []
 
   const pdf = new jsPDF({
     orientation,
@@ -61,6 +62,8 @@ export async function exportDeckPdf({
         const active = document.querySelector('.slide.active') || slides[i]
         if (!active) throw new Error(`Slide ${i + 1} not found`)
 
+        const bg = getSlideBackground(active)
+        const report = {}
         const dataUrl = await captureSlidePng({
           domToPng,
           deck,
@@ -69,7 +72,9 @@ export async function exportDeckPdf({
           quality,
           fit,
           backgroundColor: bg,
+          report,
         })
+        if (report.overflow) overflowSlides.push(i + 1)
 
         if (i > 0) pdf.addPage(pageFormat, orientation)
         pdf.addImage(dataUrl, 'PNG', 0, 0, layout.widthIn, layout.heightIn, undefined, 'FAST')
@@ -90,5 +95,5 @@ export async function exportDeckPdf({
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 
-  return { fileName: a.download, layout: layout.id }
+  return { fileName: a.download, layout: layout.id, warnings: { overflowSlides } }
 }

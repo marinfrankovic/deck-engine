@@ -36,11 +36,12 @@ export async function exportDeckPptx({
   const Pptx = PptxGenJS.default || PptxGenJS
 
   const { layout, quality, fit } = resolveExportOptions(exportOptions)
-  const bg = getSlideBackground()
 
   const pptx = new Pptx()
   pptx.defineLayout({ name: layout.id, width: layout.widthIn, height: layout.heightIn })
   pptx.layout = layout.id
+
+  const overflowSlides = []
 
   await withExportMode('pptx', async () => {
     await settleExportFrame()
@@ -56,6 +57,8 @@ export async function exportDeckPptx({
         const active = document.querySelector('.slide.active') || slides[i]
         if (!active) throw new Error(`Slide ${i + 1} not found`)
 
+        const bg = getSlideBackground(active)
+        const report = {}
         const dataUrl = await captureSlidePng({
           domToPng,
           deck,
@@ -64,7 +67,9 @@ export async function exportDeckPptx({
           quality,
           fit,
           backgroundColor: bg,
+          report,
         })
+        if (report.overflow) overflowSlides.push(i + 1)
 
         const slide = pptx.addSlide()
         slide.background = { color: normalizeHexColor(bg) }
@@ -85,5 +90,5 @@ export async function exportDeckPptx({
   const fileName = buildExportFileName({ project, selectedCustomer, extension: 'pptx' })
   await pptx.writeFile({ fileName })
 
-  return { fileName, layout: layout.id }
+  return { fileName, layout: layout.id, warnings: { overflowSlides } }
 }

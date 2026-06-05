@@ -11,6 +11,22 @@ npx create-deckio cool-deck
 
 This gives you a new DECKIO presentation project powered by `@deckio/deck-engine`, with the base deck structure, Copilot instructions, and skills already in place.
 
+### Develop against a local engine
+
+If you have this monorepo cloned and want new decks to use **your local** `@deckio/deck-engine` (instead of the published npm version) — for example to test engine changes against a real deck — run the scaffolder from inside the repo:
+
+```bash
+# from the monorepo root, after `npm install`
+node packages/create-deckio/index.mjs ../path/to/new-deck --title "My Talk"
+```
+
+When `create-deckio` runs from the monorepo it automatically:
+
+- wires the new deck's `@deckio/deck-engine` dependency to a local `file:` path (no registry download), and
+- copies the engine's Copilot skills, instructions, and `AGENTS.md` into the deck.
+
+The reported runtime line will read `Using @deckio/deck-engine vX.Y.Z (local workspace)`. Use `--no-install` to write the project files without installing dependencies.
+
 ## How to work on DECKIO?
 
 For a smooth ride, use `Dev Containers` locally or use `GitHub Codespaces`. That saves you from installing dependencies yourself. Once the container is up and running, the presentation starts in a simple browser session shared with GitHub Copilot and you can start editing.

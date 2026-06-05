@@ -195,10 +195,27 @@ function ensureVSCodeSettings() {
   console.log('   Ensured .vscode/settings.json uses the integrated browser')
 }
 
+// ── Strip UTF-8 BOM from package.json ──
+
+// A leading BOM (U+FEFF) — common when a file is saved by Windows PowerShell's
+// `-Encoding UTF8` — breaks tools that JSON.parse package.json, notably
+// PostCSS/cosmiconfig: "Failed to load PostCSS config ... Unexpected token
+// '\uFEFF'". Rewrite the file without the BOM so the dev server starts.
+function stripPackageJsonBom() {
+  const pkgPath = join(projectRoot, 'package.json')
+  if (!existsSync(pkgPath)) return
+  const raw = readFileSync(pkgPath, 'utf-8')
+  if (raw.charCodeAt(0) !== 0xfeff) return
+  writeFileSync(pkgPath, raw.slice(1), 'utf-8')
+  console.log('   Stripped UTF-8 BOM from package.json')
+}
+
 // ── Main ──
 
 const meta = readProjectMeta()
 console.log(`\n🎯 Initializing deck project: ${meta.title} (${meta.id})`)
+
+stripPackageJsonBom()
 
 const skillCount = copySkills()
 console.log(`   Copied ${skillCount} Copilot skills to .github/skills/`)

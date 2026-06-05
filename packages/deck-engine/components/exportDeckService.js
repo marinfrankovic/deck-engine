@@ -83,9 +83,52 @@ export function getLayoutPageFormat(layout) {
   return [layout.widthIn, layout.heightIn]
 }
 
-export function getSlideBackground() {
-  const styles = getComputedStyle(document.documentElement)
-  return styles.getPropertyValue('--background').trim() || '#080b10'
+export function getSlideBackground(slide) {
+  const rootHex = colorToHex(
+    getComputedStyle(document.documentElement).getPropertyValue('--background').trim(),
+    '#080B10',
+  ) || '#080B10'
+
+  // Per-slide background: a slide may scope its own (e.g. dark) background on
+  // its root element. modern-screenshot's `backgroundColor` option paints
+  // behind the captured node, so it MUST reflect THIS slide — not just the
+  // deck root — otherwise dark slides export with the light base color behind
+  // their text (the classic "dark slide renders light" export bug).
+  if (slide instanceof Element) {
+    const resolved = colorToHex(getComputedStyle(slide).backgroundColor, null)
+    if (resolved) return resolved
+  }
+  return rootHex
+}
+
+function clampByte(n) {
+  return Math.max(0, Math.min(255, Math.round(n)))
+}
+
+// Resolve a CSS color string (hex, rgb(), or rgba()) to a #RRGGBB hex.
+// Returns `fallback` for empty, unparseable, or fully transparent values so
+// callers can defer to another source (e.g. the deck root background).
+export function colorToHex(value, fallback = null) {
+  const raw = String(value || '').trim()
+  if (!raw) return fallback
+
+  const hex = raw.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i)
+  if (hex) {
+    const h = hex[1]
+    const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h
+    return `#${full.toUpperCase()}`
+  }
+
+  const rgb = raw.match(/^rgba?\(([^)]+)\)$/i)
+  if (rgb) {
+    const parts = rgb[1].split(/[,\s/]+/).filter(Boolean)
+    const alpha = parts[3] !== undefined ? parseFloat(parts[3]) : 1
+    if (!(alpha > 0)) return fallback // transparent → defer to fallback
+    const [r, g, b] = parts.slice(0, 3).map((n) => clampByte(parseFloat(n)))
+    return `#${[r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('').toUpperCase()}`
+  }
+
+  return fallback
 }
 
 export function normalizeHexColor(value, fallback = '080B10') {
@@ -302,6 +345,7 @@ export async function captureSlidePng({
   quality,
   fit,
   backgroundColor,
+  report,
 }) {
   const restoreStage = prepareExportStage(deck, slide, layout)
 
@@ -310,6 +354,12 @@ export async function captureSlidePng({
     const fitScale = await resolveFitScale(slide, fit)
     document.documentElement.style.setProperty('--deckio-export-fit-scale', String(fitScale))
     await waitForPaint()
+    // Self-check: even at the smallest fit scale a slide can still clip. Record
+    // it so exporters can warn instead of silently shipping cut-off content.
+    if (report) {
+      report.fitScale = fitScale
+      report.overflow = hasSlideOverflow(slide)
+    }
     await waitForAssets(slide)
 
     const restoreAnimations = pauseAnimations(slide)

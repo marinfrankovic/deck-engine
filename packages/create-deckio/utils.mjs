@@ -608,7 +608,7 @@ export const COVER_SLIDE_CSS_SHADCN = `\
 
 /* Title — large editorial type (BlurText renders a <p>) */
 .title {
-  font-size: clamp(44px, 5vw, 72px);
+  font-size: 72px;
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -2.5px;
@@ -626,7 +626,7 @@ export const COVER_SLIDE_CSS_SHADCN = `\
 
 /* Subtitle */
 .subtitle {
-  font-size: clamp(16px, 1.6vw, 19px);
+  font-size: 19px;
   font-weight: 400;
   color: var(--muted-foreground);
   line-height: 1.7;
@@ -807,7 +807,7 @@ export const FEATURES_SLIDE_CSS_SHADCN = `\
 }
 
 .title {
-  font-size: clamp(32px, 3.5vw, 48px);
+  font-size: 48px;
   font-weight: 800;
   letter-spacing: -1.5px;
   color: var(--foreground);
@@ -1010,7 +1010,7 @@ export const GETTING_STARTED_SLIDE_CSS_SHADCN = `\
 }
 
 .title {
-  font-size: clamp(32px, 3.5vw, 48px);
+  font-size: 48px;
   font-weight: 800;
   letter-spacing: -1.5px;
   color: var(--foreground);
@@ -1306,7 +1306,7 @@ export const COVER_SLIDE_CSS_FABRIC = `\
   max-width: 760px;
   margin: 0;
   color: var(--foreground);
-  font-size: clamp(48px, 5.8vw, 76px);
+  font-size: 76px;
   font-weight: 760;
   line-height: 1;
   letter-spacing: -2.2px;
@@ -1316,7 +1316,7 @@ export const COVER_SLIDE_CSS_FABRIC = `\
   max-width: 640px;
   margin: 24px 0 40px;
   color: var(--muted-foreground);
-  font-size: clamp(18px, 1.8vw, 22px);
+  font-size: 22px;
   line-height: 1.55;
 }
 
@@ -1583,7 +1583,7 @@ export const FABRIC_ICONS_SLIDE_CSS = `\
 .title {
   margin: 0;
   color: var(--foreground);
-  font-size: clamp(36px, 4.4vw, 56px);
+  font-size: 56px;
   font-weight: 760;
   line-height: 1.05;
   letter-spacing: -1.6px;
@@ -1593,7 +1593,7 @@ export const FABRIC_ICONS_SLIDE_CSS = `\
   margin: 0;
   max-width: 760px;
   color: var(--muted-foreground);
-  font-size: clamp(16px, 1.45vw, 19px);
+  font-size: 19px;
   line-height: 1.55;
 }
 
@@ -1850,7 +1850,7 @@ export const THANK_YOU_SLIDE_CSS_FABRIC = `\
 .title {
   margin: 0;
   color: var(--foreground);
-  font-size: clamp(56px, 7vw, 92px);
+  font-size: 92px;
   font-weight: 760;
   line-height: 1;
   letter-spacing: -3px;
@@ -1860,7 +1860,7 @@ export const THANK_YOU_SLIDE_CSS_FABRIC = `\
   max-width: 650px;
   margin: 22px 0 34px;
   color: var(--muted-foreground);
-  font-size: clamp(18px, 1.9vw, 22px);
+  font-size: 22px;
   line-height: 1.55;
 }
 
@@ -2098,7 +2098,7 @@ export const THANK_YOU_SLIDE_CSS_SHADCN = `\
 }
 
 .title {
-  font-size: clamp(56px, 7vw, 96px);
+  font-size: 96px;
   font-weight: 800;
   letter-spacing: -3px;
   line-height: 1.05;
@@ -2107,7 +2107,7 @@ export const THANK_YOU_SLIDE_CSS_SHADCN = `\
 }
 
 .subtitle {
-  font-size: clamp(16px, 1.8vw, 20px);
+  font-size: 20px;
   font-weight: 400;
   color: var(--muted-foreground);
   letter-spacing: 0.3px;
@@ -2116,7 +2116,7 @@ export const THANK_YOU_SLIDE_CSS_SHADCN = `\
 }
 
 .shinySubtitle {
-  font-size: clamp(16px, 1.8vw, 20px);
+  font-size: 20px;
   font-weight: 400;
   letter-spacing: 0.3px;
   line-height: 1.6;

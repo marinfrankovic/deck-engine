@@ -273,7 +273,7 @@ const COVER_SLIDE_CSS = `\
 }
 
 .content h1 {
-  font-size: clamp(48px, 5.5vw, 80px);
+  font-size: 80px;
   font-weight: 900;
   line-height: 1.05;
   letter-spacing: -2.5px;
@@ -288,7 +288,7 @@ const COVER_SLIDE_CSS = `\
 }
 
 .subtitle {
-  font-size: clamp(16px, 1.8vw, 20px);
+  font-size: 20px;
   font-weight: 300;
   color: var(--muted-foreground);
   line-height: 1.65;
