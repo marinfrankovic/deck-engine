@@ -554,6 +554,11 @@ export async function captureSlidePng({
         filter: (node) =>
           !(node instanceof Element) ||
           node.getAttribute('data-deckio-export-ignore') !== 'true',
+        // Skip web-font embedding: the output is a raster PNG and the browser
+        // already has every face loaded, so embedding only adds a fragile
+        // cross-origin fetch (Google Fonts) that can hang in sandboxed or
+        // offline environments. The rasterized glyphs are identical either way.
+        font: false,
         style: {
           position: 'relative',
           inset: 'auto',
