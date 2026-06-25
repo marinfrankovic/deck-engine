@@ -4,13 +4,22 @@ import { useSlides } from '../context/SlideContext'
 const DEV = typeof import.meta !== 'undefined' && import.meta.env?.DEV
 
 export default function Slide({ index, className = '', children }) {
-  const { current } = useSlides()
+  const { current, mode, isHidden } = useSlides()
   const ref = useRef(null)
   const [overflow, setOverflow] = useState(false)
 
   let stateClass = ''
   if (index === current) stateClass = 'active'
   else if (index < current) stateClass = 'exit-left'
+
+  // Only surface "hidden" styling on the *active* slide in edit mode. Limiting
+  // it to the active slide means an outgoing hidden slide drops the dim/hatch
+  // the instant you navigate away, instead of carrying it through the slide
+  // transition (which read as the overlay "lingering" for ~1s). Off-screen
+  // slides are invisible anyway, so nothing is lost visually. In present mode
+  // hidden slides are skipped entirely, so there is nothing to dim.
+  const hiddenSlide = typeof isHidden === 'function' ? isHidden(index) : false
+  const hiddenClass = hiddenSlide && mode === 'edit' && index === current ? 'deckio-slide--hidden' : ''
 
   useEffect(() => {
     if (!DEV || index !== current || !ref.current) return
@@ -31,7 +40,7 @@ export default function Slide({ index, className = '', children }) {
   }, [index, current])
 
   return (
-    <div ref={ref} className={`slide ${stateClass} ${className}`} data-slide={index}>
+    <div ref={ref} className={`slide ${stateClass} ${hiddenClass} ${className}`} data-slide={index}>
       {children}
       {DEV && overflow && (
         <div className="slide-overflow-warn">

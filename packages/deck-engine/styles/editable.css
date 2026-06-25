@@ -508,6 +508,92 @@
   border-radius: 50%;
 }
 
+/* ──────────────────────────────────────────────────────────────────────────
+   Slide edit tools — dev-only hide/delete buttons for the active slide.
+   Rendered inside <Navigation>'s export group, which passes its export-button
+   classes; the .deckio-slide-tools__btn rules below are only a self-contained
+   fallback for a prop-less render. Tagged data-deckio-export-ignore so
+   capture/export skip them.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.deckio-slide-tools__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  color: color-mix(in oklab, #ffffff 88%, transparent);
+  background: color-mix(in oklab, var(--background, #0f1115) 64%, #000 36%);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, #ffffff 16%, transparent),
+    0 2px 8px color-mix(in oklab, #000 40%, transparent);
+  backdrop-filter: blur(6px);
+  transition: background-color 120ms ease, box-shadow 120ms ease, color 120ms ease;
+}
+
+.deckio-slide-tools__btn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--accent, #6366f1) 30%, var(--background, #0f1115));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent, #6366f1) 55%, transparent),
+    0 4px 12px color-mix(in oklab, #000 45%, transparent);
+}
+
+.deckio-slide-tools__btn:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--accent, #6366f1) 80%, #fff);
+  outline-offset: 2px;
+}
+
+.deckio-slide-tools__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.deckio-slide-tools__btn.is-hidden-slide {
+  color: color-mix(in oklab, var(--accent, #6366f1) 70%, #fff);
+}
+
+.deckio-slide-tools__btn--danger:hover:not(:disabled) {
+  background: color-mix(in oklab, #ef4444 38%, var(--background, #0f1115));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, #ef4444 65%, transparent),
+    0 4px 12px color-mix(in oklab, #000 45%, transparent);
+  color: #fff;
+}
+
+/* Dim the active hidden slide while editing so it reads as "won't be
+   presented". Gated to the active slide (see Slide.jsx) so the dim/hatch
+   clears instantly on navigation instead of trailing the slide transition.
+   In present mode hidden slides are skipped entirely. */
+.slide.deckio-slide--hidden {
+  opacity: 0.55;
+  filter: saturate(0.7);
+}
+
+.slide.deckio-slide--hidden::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      color-mix(in oklab, #000 26%, transparent) 0,
+      color-mix(in oklab, #000 26%, transparent) 10px,
+      transparent 10px,
+      transparent 22px
+    );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deckio-slide-tools__btn {
+    transition: none;
+  }
+}
+
 .deckio-editable-toolbar__colorpicker::-webkit-color-swatch {
   border: 0;
   border-radius: 50%;

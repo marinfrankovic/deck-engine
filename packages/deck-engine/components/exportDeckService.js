@@ -62,6 +62,82 @@ const AUTO_FIT_SCALES = Object.freeze([1, 0.95, 0.9, 0.85, 0.8])
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
+const TRANSPARENT_RE = /^(transparent|rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\))$/i
+
+/**
+ * Pull the first concrete color out of a computed `background-image` gradient.
+ *
+ * Gradient-clipped text (`background: linear-gradient(...)` +
+ * `-webkit-background-clip: text` + transparent fill) is a very common way to
+ * paint headline text. We reduce it to a solid color for export (see
+ * `neutralizeClippedText`), so we need a representative color — the first stop
+ * is the closest single-color approximation.
+ *
+ * Returns a CSS color string (e.g. `rgb(99, 102, 241)` or `#6366f1`) or null.
+ */
+export function parseFirstGradientColor(backgroundImage) {
+  if (!backgroundImage || backgroundImage === 'none') return null
+  const match = backgroundImage.match(
+    /rgba?\([^)]*\)|hsla?\([^)]*\)|#[0-9a-fA-F]{3,8}\b/,
+  )
+  return match ? match[0] : null
+}
+
+function isClippedText(styles) {
+  const clip = styles.webkitBackgroundClip || styles.backgroundClip || ''
+  return /text/i.test(clip)
+}
+
+/**
+ * Make gradient-clipped ("text fill") elements export-safe.
+ *
+ * Chrome's foreignObject rasterization (used by modern-screenshot) does not
+ * honor `-webkit-background-clip: text`, so any element painting its glyphs
+ * with a clipped gradient renders fully transparent — i.e. invisible — in the
+ * PNG capture. This walks the subtree, and for every clipped-text element
+ * temporarily replaces the gradient with a solid color (derived from the first
+ * gradient stop, falling back to the element's own color or a provided
+ * fallback) so the text actually shows up. Works regardless of class name,
+ * which matters for hashed CSS-module classes. Returns a restore fn.
+ */
+export function neutralizeClippedText(root, fallbackColor = '#ffffff') {
+  if (!root || typeof getComputedStyle !== 'function') return () => {}
+
+  const elements = [root, ...root.querySelectorAll('*')]
+  const restores = []
+
+  for (const el of elements) {
+    if (!(el instanceof Element)) continue
+    const styles = getComputedStyle(el)
+    if (!isClippedText(styles)) continue
+
+    const ownColor = TRANSPARENT_RE.test(styles.color) ? null : styles.color
+    const color = parseFirstGradientColor(styles.backgroundImage)
+      || ownColor
+      || fallbackColor
+
+    const style = el.style
+    const prev = {
+      backgroundImage: style.backgroundImage,
+      webkitBackgroundClip: style.webkitBackgroundClip,
+      backgroundClip: style.backgroundClip,
+      webkitTextFillColor: style.webkitTextFillColor,
+      color: style.color,
+    }
+    restores.push(() => Object.assign(style, prev))
+
+    style.backgroundImage = 'none'
+    style.webkitBackgroundClip = 'border-box'
+    style.backgroundClip = 'border-box'
+    style.webkitTextFillColor = color
+    style.color = color
+  }
+
+  return () => {
+    for (let i = restores.length - 1; i >= 0; i--) restores[i]()
+  }
+}
+
 function byId(items, id, fallbackId) {
   return items.find((item) => item.id === id)
     || items.find((item) => item.id === fallbackId)
@@ -325,7 +401,54 @@ export async function resolveFitScale(slide, fit) {
   return AUTO_FIT_SCALES[AUTO_FIT_SCALES.length - 1]
 }
 
+function isInfiniteAnimation(anim) {
+  try {
+    return anim.effect?.getComputedTiming?.().iterations === Infinity
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Freeze a slide's motion into a single clean still for capture.
+ *
+ * An export is one frame, but a slide may be captured while transitions and
+ * animations are still in flight — most notably the disclosure reveal, where a
+ * just-revealed element is mid-way through a multi-hundred-ms opacity/transform
+ * transition (e.g. `.deck-steps-step` fades 0.15 → 1 over 0.5s). Freezing such a
+ * transition at its current frame bakes the half-faded, washed-out look into the
+ * export. So instead of pausing everything, we **finish** finite animations and
+ * transitions (snapping them to their final, fully-revealed state) and only
+ * **pause** infinite, decorative loops (orbs, glows) at their current frame.
+ *
+ * This is class-name agnostic: it fixes hand-rolled disclosure slides whose
+ * reveal classes the export-mode CSS overrides cannot know about.
+ */
 export function pauseAnimations(slide) {
+  if (slide && typeof slide.getAnimations === 'function') {
+    let anims = []
+    try {
+      anims = slide.getAnimations({ subtree: true })
+    } catch {
+      anims = []
+    }
+    const paused = []
+    for (const anim of anims) {
+      if (isInfiniteAnimation(anim)) {
+        try { anim.pause(); paused.push(anim) } catch { /* ignore */ }
+      } else {
+        // Snap finite transitions/animations (e.g. the in-flight disclosure
+        // reveal the export pump just triggered) to their end state so the
+        // capture shows full opacity, not a mid-fade ghost.
+        try { anim.finish() } catch { /* ignore */ }
+      }
+    }
+    return () => { for (const anim of paused) { try { anim.play() } catch { /* ignore */ } } }
+  }
+
+  // Fallback for environments without the Web Animations API: freeze keyframe
+  // animations in place (transitions cannot be settled here, but this preserves
+  // the prior behavior).
   const undo = []
   const pause = (el) => {
     const orig = el.style.animationPlayState
@@ -335,6 +458,53 @@ export function pauseAnimations(slide) {
   pause(slide)
   slide.querySelectorAll('*').forEach(pause)
   return () => { for (let i = undo.length - 1; i >= 0; i--) undo[i]() }
+}
+
+// Upper bound on synthesized forward-key presses while flushing a slide's
+// progressive disclosure. Comfortably above any realistic step count; the loop
+// also stops early the moment a press no longer mutates the slide.
+const MAX_DISCLOSURE_STEPS = 40
+
+/**
+ * Drive a slide's progressive disclosure to its final, fully-revealed state.
+ *
+ * Slides built with the engine's `useDisclosure` hook already reveal everything
+ * during export (they observe `useIsExporting`). But decks may contain
+ * hand-rolled slides that keep their own step state and only advance on forward
+ * keys. For those we synthesize forward-key presses (→) until the slide stops
+ * changing, so the capture shows the final composition rather than step 0.
+ *
+ * This is safe because keyboard navigation is suppressed while exporting
+ * (SlideContext ignores keys when `isExportingNow()`), so an "overshoot" press
+ * past the last step cannot advance to the next slide — it is simply a no-op,
+ * which the mutation check below detects to end the loop.
+ */
+export async function revealDisclosureSteps(slide) {
+  if (!slide
+    || typeof MutationObserver !== 'function'
+    || typeof KeyboardEvent !== 'function') return
+
+  let mutated = false
+  const observer = new MutationObserver(() => { mutated = true })
+  observer.observe(slide, { subtree: true, childList: true, attributes: true, characterData: true })
+
+  try {
+    for (let i = 0; i < MAX_DISCLOSURE_STEPS; i++) {
+      mutated = false
+      const target = document.activeElement || document.body || document
+      target.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        code: 'ArrowRight',
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      }))
+      await waitForPaint()
+      if (!mutated) break
+    }
+  } finally {
+    observer.disconnect()
+  }
 }
 
 export async function captureSlidePng({
@@ -351,6 +521,9 @@ export async function captureSlidePng({
 
   try {
     await waitForPaint()
+    // Flush any progressive disclosure to its final state before measuring/fit,
+    // so busy fully-revealed slides are sized and captured correctly.
+    await revealDisclosureSteps(slide)
     const fitScale = await resolveFitScale(slide, fit)
     document.documentElement.style.setProperty('--deckio-export-fit-scale', String(fitScale))
     await waitForPaint()
@@ -363,6 +536,10 @@ export async function captureSlidePng({
     await waitForAssets(slide)
 
     const restoreAnimations = pauseAnimations(slide)
+    // Gradient-clipped text renders transparent through foreignObject capture;
+    // flatten it to a solid color so it stays visible. White fallback (not the
+    // dark slide background) guards the rare case where no stop color parses.
+    const restoreClippedText = neutralizeClippedText(slide, '#ffffff')
     try {
       await waitForPaint()
       return await domToPng(slide, {
@@ -370,6 +547,13 @@ export async function captureSlidePng({
         height: layout.pixelHeight,
         backgroundColor,
         scale: quality.scale,
+        // Defense-in-depth: never rasterize dev-only affordances rendered
+        // inside the slide (e.g. the hide/delete overlay). They are tagged
+        // data-deckio-export-ignore and are also opacity:0 without hover, but
+        // excluding the subtree here guarantees clean exports regardless.
+        filter: (node) =>
+          !(node instanceof Element) ||
+          node.getAttribute('data-deckio-export-ignore') !== 'true',
         style: {
           position: 'relative',
           inset: 'auto',
@@ -387,6 +571,7 @@ export async function captureSlidePng({
         },
       })
     } finally {
+      restoreClippedText()
       restoreAnimations()
     }
   } finally {
